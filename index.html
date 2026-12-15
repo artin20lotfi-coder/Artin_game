@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17202b">
+<title>آرتین و جنگل اسرارآمیز</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101820;color:#f5f0d8;font-family:Tahoma,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;touch-action: manipulation}
+#app{width:min(100vw,720px);padding:12px;text-align:center}
+h1{font-size:clamp(20px,5vw,30px);margin:4px 0 8px;color:#ffd166}
+#hud{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:8px 0}
+canvas{width:100%;height:auto;aspect-ratio:16/9;background:#213b35;border:4px solid #e6c27a;image-rendering:pixelated;display:block}
+#msg{min-height:42px;padding:8px;color:#d9e7d5;font-size:14px}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:8px}
+.pad{display:flex;gap:8px}.btn{border:2px solid #e6c27a;background:#283747;color:white;border-radius:12px;min-width:58px;min-height:54px;font-size:22px;font-weight:bold;touch-action:none;box-shadow:0 3px #111}
+.btn:active{transform:translateY(2px);box-shadow:0 1px #111;background:#40566a}
+#attack{background:#783d3d;min-width:82px;font-size:16px}
+#start{font-size:16px;padding:10px 18px;min-height:42px}
+small{color:#b9c5c0}
+</style>
+</head>
+<body><main id="app">
+<h1>آرتین و جنگل اسرارآمیز</h1>
+<div id="hud"><span id="hp">❤️❤️❤️</span><span id="stage">مرحله ۱ از ۳</span><span id="score">امتیاز: ۰</span></div>
+<canvas id="game" width="320" height="180" aria-label="بازی پیکسلی آرتین"></canvas>
+<div id="msg">برای شروع، دکمه «شروع بازی» را بزن. با دکمه‌ها حرکت کن و با حمله هیولاها را شکست بده.</div>
+<button class="btn" id="start">شروع بازی</button>
+<div class="controls">
+ <div class="pad"><button class="btn" data-key="left">◀</button><button class="btn" data-key="right">▶</button></div>
+ <div class="pad"><button class="btn" data-key="jump">⬆</button><button class="btn" id="attack">حمله ⚔</button></div>
+</div>
+<small>راهنما: حرکت کن، از دشمن فاصله بگیر و هنگام نزدیک شدن حمله کن.</small>
+</main>
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d');
+x.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id);
+let running=false,level=0,score=0,hp=3,player,enemy,keys={},attack=0,frame=0,won=false;
+const maps=[
+ {name:'جنگل سبز',bg:'#244c3c',ground:'#70513a',enemy:'اسلایم',color:'#83d483'},
+ {name:'غار تاریک',bg:'#252d42',ground:'#51445c',enemy:'خفاش',color:'#b68cff'},
+ {name:'قلب جنگل',bg:'#49334a',ground:'#6c4938',enemy:'نگهبان',color:'#ef8b67'}
+];
+function resetLevel(){player={x:35,y:132,v:0,vy:0,face:1};enemy={x:250,y:132,hp:level===2?4:2,hit:0};}
+function text(t){$('msg').textContent=t}
+function updateHud(){$('hp').textContent='❤️'.repeat(hp)+'🖤'.repeat(3-hp);$('stage').textContent=`مرحله ${level+1} از ۳`; $('score').textContent='امتیاز: '+score}
+function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h)}
+function draw(){
+ const m=maps[level];rect(0,0,320,180,m.bg);
+ // pixel trees / cave details
+ for(let i=0;i<8;i++){let tx=(i*47+13)%320;rect(tx,75,7,60,'#19372f');rect(tx-7,65,21,24,level===1?'#44415d':'#2f6948')}
+ for(let i=0;i<14;i++)rect((i*29+frame%29)%320,35+(i*17)%65,2,2,'#d7d69a');
+ rect(0,150,320,30,m.ground);
+ for(let i=0;i<20;i++)rect(i*17,150,8,2,'#94704b');
+ // player
+ rect(player.x,player.y,12,16,'#f1bd82');rect(player.x+2,player.y-5,8,7,'#5b3327');
+ rect(player.x+(player.face===1?8:1),player.y+3,3,3,'#222');
+ rect(player.x+2,player.y+11,8,5,'#4d8ec7');
+ // sword
+ if(attack>0)rect(player.x+(player.face===1?13:-7),player.y+7,8,3,'#e9edf0');
+ // enemy
+ let ey=enemy.y+(Math.sin(frame/8)*2|0);
+ rect(enemy.x,ey+5,18,11,m.color);rect(enemy.x+3,ey,12,8,m.color);
+ rect(enemy.x+4,ey+8,3,3,'#18212a');rect(enemy.x+12,ey+8,3,3,'#18212a');
+ if(enemy.hit>0){rect(enemy.x-2,ey-2,22,2,'#fff');enemy.hit--}
+ // gate
+ rect(294,112,15,38,'#d7a84e');rect(298,117,7,33,'#493522');
+ if(enemy.hp<=0){rect(285,104,28,46,'#f6d365');}
+}
+function loop(){
+ if(!running)return;frame++;
+ if(keys.left){player.x-=1.5;player.face=-1} if(keys.right){player.x+=1.5;player.face=1}
+ player.x=Math.max(2,Math.min(300,player.x));
+ player.y+=player.vy;player.vy+=.35;if(player.y>132){player.y=132;player.vy=0}
+ if(enemy.hp>0){let d=player.x-enemy.x;if(Math.abs(d)>24)enemy.x+=Math.sign(d)*.48;else if(frame%75===0){hp--;updateHud();text('هیولا به آرتین نزدیک شد! فاصله بگیر.');if(hp<=0){running=false;text('آرتین خسته شد! دوباره شروع کن.');$('start').textContent='تلاش دوباره';}}
+ }
+ if(attack>0){attack--;if(enemy.hp>0&&Math.abs((player.x+6)- (enemy.x+9))<34&&attack===5){enemy.hp--;enemy.hit=8;score+=10;updateHud();if(enemy.hp<=0){score+=20;text('آفرین! مسیر باز شد. به سمت دروازه برو.')}}}
+ if(enemy.hp<=0&&player.x>280){level++;if(level>=3){running=false;won=true;draw();text('🎉 آرتین جنگل را نجات داد! امتیاز نهایی: '+score);$('start').textContent='بازی دوباره';return;}resetLevel();updateHud();text('مرحله بعدی! اینجا هیولا قوی‌تر است.')}
+ draw();requestAnimationFrame(loop);
+}
+function start(){level=0;score=0;hp=3;won=false;resetLevel();updateHud();running=true;$('start').textContent='شروع دوباره';text('ماجراجویی آغاز شد! هیولا را شکست بده و به دروازه برس.');loop()}
+$('start').onclick=()=>start();
+document.querySelectorAll('[data-key]').forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='jump'&&player&&player.y>=132)player.vy=-5.5});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
+$('attack').addEventListener('pointerdown',e=>{e.preventDefault();if(running)attack=12});
+draw();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
